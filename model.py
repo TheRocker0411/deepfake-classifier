@@ -17,6 +17,10 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 # sigmoid(logit) is the probability that the image is REAL.
 CLASS_NAMES = ["FAKE", "REAL"]
 
+# CIFAKE images are 32x32. The app shrinks every upload to this size first so a
+# sharp, full-size photo looks like what the model saw during training.
+CIFAKE_SIZE = 32
+
 
 def build_model(pretrained: bool = True) -> nn.Module:
     """EfficientNet-B0 with its 1000-class head swapped for a single logit."""
@@ -57,10 +61,21 @@ def load_model(weights_path: str | Path, device: str = "cpu") -> nn.Module:
     return model
 
 
+def to_cifake_style(image: Image.Image) -> Image.Image:
+    """Center-crop to a square and shrink to 32x32, like a CIFAKE image."""
+    image = image.convert("RGB")
+    w, h = image.size
+    side = min(w, h)
+    left, top = (w - side) // 2, (h - side) // 2
+    image = image.crop((left, top, left + side, top + side))
+    return image.resize((CIFAKE_SIZE, CIFAKE_SIZE), Image.Resampling.BICUBIC)
+
+
 @torch.no_grad()
 def predict(model: nn.Module, image: Image.Image, device: str = "cpu") -> tuple[str, float]:
     """Return (label, confidence) where label is "REAL" or "FAKE"."""
-    x = eval_transform()(image.convert("RGB")).unsqueeze(0).to(device)
+    image = to_cifake_style(image)
+    x = eval_transform()(image).unsqueeze(0).to(device)
     prob_real = torch.sigmoid(model(x)).item()
     if prob_real >= 0.5:
         return "REAL", prob_real
