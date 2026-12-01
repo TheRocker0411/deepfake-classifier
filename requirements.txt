@@ -1,5 +1,7 @@
-torch>=2.2
-torchvision>=0.17
+# CPU-only PyTorch keeps the install small (works locally and on Streamlit Cloud)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0
+torchvision==0.21.0
 streamlit>=1.35
 pillow>=10.0
 scikit-learn>=1.4
