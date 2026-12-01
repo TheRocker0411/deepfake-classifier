@@ -1,6 +1,7 @@
 """Model definition and inference helpers shared by the notebook and the app."""
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import torch
@@ -62,13 +63,24 @@ def load_model(weights_path: str | Path, device: str = "cpu") -> nn.Module:
 
 
 def to_cifake_style(image: Image.Image) -> Image.Image:
-    """Center-crop to a square and shrink to 32x32, like a CIFAKE image."""
+    """Make an upload look like a CIFAKE image: square, 32x32, saved as JPEG.
+
+    Images that are already 32x32 (e.g. CIFAKE's own test images) pass through
+    unchanged.
+    """
     image = image.convert("RGB")
+    if image.size == (CIFAKE_SIZE, CIFAKE_SIZE):
+        return image
     w, h = image.size
     side = min(w, h)
     left, top = (w - side) // 2, (h - side) // 2
     image = image.crop((left, top, left + side, top + side))
-    return image.resize((CIFAKE_SIZE, CIFAKE_SIZE), Image.Resampling.BICUBIC)
+    image = image.resize((CIFAKE_SIZE, CIFAKE_SIZE), Image.Resampling.BICUBIC)
+    # CIFAKE's files are JPEGs, so add the same light compression.
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=95)
+    buffer.seek(0)
+    return Image.open(buffer).convert("RGB")
 
 
 @torch.no_grad()
